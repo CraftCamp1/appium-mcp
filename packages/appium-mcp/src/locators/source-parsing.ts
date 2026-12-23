@@ -29,6 +29,21 @@ export function childNodesOf(domNode: XMLNode): XMLNode[] {
   return Array.from(domNode.childNodes).filter((childNode) => childNode.nodeType === domNode.ELEMENT_NODE);
 }
 
+// The source is immutable for one locator batch. Avoid filtering the same
+// siblings again for every path through their parent.
+export function createBatchNodeLookup() {
+  const children = new Map<XMLNode, XMLNode[]>();
+  function cachedChildren(node: XMLNode) {
+    let nodes = children.get(node);
+    if (!nodes) {
+      nodes = childNodesOf(node);
+      children.set(node, nodes);
+    }
+    return nodes;
+  }
+  return (path: string, doc: XMLDocument) => findDOMNodeByPath(path, doc, cachedChildren);
+}
+
 /**
  * Look up an element in the Document source using the provided path
  *
@@ -36,14 +51,14 @@ export function childNodesOf(domNode: XMLNode): XMLNode[] {
  * @param {XMLDocument} sourceDoc app source in Document format
  * @returns {XMLNode} element node
  */
-export function findDOMNodeByPath(path: string, sourceDoc: XMLDocument): XMLNode {
+export function findDOMNodeByPath(path: string, sourceDoc: XMLDocument, childrenOf = childNodesOf): XMLNode {
   let selectedElement =
-    childNodesOf(sourceDoc)[0] || (sourceDoc.documentElement ? childNodesOf(sourceDoc.documentElement)[0] : null);
+    childrenOf(sourceDoc)[0] || (sourceDoc.documentElement ? childrenOf(sourceDoc.documentElement)[0] : null);
   if (!selectedElement) {
     throw new Error('No element found in document');
   }
   for (const index of path.split('.')) {
-    selectedElement = childNodesOf(selectedElement)[parseInt(index, 10)];
+    selectedElement = childrenOf(selectedElement)[parseInt(index, 10)];
   }
   return selectedElement;
 }

@@ -126,9 +126,10 @@ export function getComplexSuggestedLocators(
   automationName: DriverName,
   xpathAttributes: string[] = [],
   select: Select = xpathSelect,
+  lookup = findDOMNodeByPath,
 ): Record<string, string> {
   const complexLocators: Record<string, string | null> = {};
-  const domNode = findDOMNodeByPath(path, sourceDoc);
+  const domNode = lookup(path, sourceDoc);
   if (isNative && (automationName === 'xcuitest' || automationName === 'mac2')) {
     const optimalClassChain = getOptimalClassChain(sourceDoc, domNode, select);
     complexLocators['-ios class chain'] = optimalClassChain ? '**' + optimalClassChain : null;
@@ -150,6 +151,7 @@ export function getSuggestedLocators(
   automationName: DriverName,
   xpathAttributes: string[] = [],
   select: Select = xpathSelect,
+  lookup = findDOMNodeByPath,
 ): [string, string][] {
   const simpleLocators = getSimpleSuggestedLocators(selectedElement.attributes, sourceDoc, isNative, select);
   const complexLocators = getComplexSuggestedLocators(
@@ -159,6 +161,7 @@ export function getSuggestedLocators(
     automationName,
     xpathAttributes,
     select,
+    lookup,
   );
 
   // Combine all locators

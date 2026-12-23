@@ -7,9 +7,14 @@ import {log} from '../logger.js';
 import {shouldIncludeElement} from './element-filter.js';
 import type {FilterOptions} from './element-filter.js';
 import {createBatchSelector, getSuggestedLocators} from './locator-generation.js';
-import {domToJSON, xmlToDOM} from './source-parsing.js';
+import {createBatchNodeLookup, domToJSON, xmlToDOM} from './source-parsing.js';
 import type {JSONElement} from './source-parsing.js';
 import type {DriverName} from './types.js';
+
+interface LocatorBatch {
+  select: ReturnType<typeof createBatchSelector>;
+  lookup: ReturnType<typeof createBatchNodeLookup>;
+}
 
 export interface LocatorGenerationOptions extends FilterOptions {
   /** Additional XPath attributes, tried before the built-in attributes. */
@@ -47,15 +52,10 @@ export function generateAllElementLocators(
   const results: ElementWithLocators[] = [];
 
   if (sourceJSON) {
-    traverseAndProcessElements(
-      sourceJSON,
-      sourceDoc,
-      isNative,
-      automationName,
-      filters,
-      results,
-      createBatchSelector(),
-    );
+    traverseAndProcessElements(sourceJSON, sourceDoc, isNative, automationName, filters, results, {
+      select: createBatchSelector(),
+      lookup: createBatchNodeLookup(),
+    });
   }
 
   return results;
@@ -96,7 +96,7 @@ function processElement(
   automationName: DriverName,
   filters: LocatorGenerationOptions,
   results: ElementWithLocators[],
-  select: ReturnType<typeof createBatchSelector>,
+  batch: LocatorBatch,
 ): void {
   if (!shouldIncludeElement(element, filters, isNative, automationName)) {
     return;
@@ -109,7 +109,8 @@ function processElement(
       isNative,
       automationName,
       filters.xpathAttributes,
-      select,
+      batch.select,
+      batch.lookup,
     );
     results.push(transformElementWithLocators(element, strategyMap));
   } catch (error) {
@@ -127,19 +128,19 @@ function traverseAndProcessElements(
   automationName: DriverName,
   filters: LocatorGenerationOptions,
   results: ElementWithLocators[],
-  select: ReturnType<typeof createBatchSelector>,
+  batch: LocatorBatch,
 ): void {
   if (!element) {
     return;
   }
 
   // Process current element
-  processElement(element, sourceDoc, isNative, automationName, filters, results, select);
+  processElement(element, sourceDoc, isNative, automationName, filters, results, batch);
 
   // Recursively process children (even if parent was filtered out)
   if (element.children && element.children.length > 0) {
     element.children.forEach((child) =>
-      traverseAndProcessElements(child, sourceDoc, isNative, automationName, filters, results, select),
+      traverseAndProcessElements(child, sourceDoc, isNative, automationName, filters, results, batch),
     );
   }
 }
