@@ -54,6 +54,19 @@ export function simpleWebTag(selector?: string): string | undefined {
   return /^\/\/(\*|[A-Za-z_][A-Za-z0-9_.-]*)$/.exec(selector || '//*')?.[1];
 }
 
+function nodeMatchesPattern(node: Element, pattern: string): boolean {
+  if (node.tagName.includes(pattern)) {
+    return true;
+  }
+  const attrs = node.attributes;
+  for (let i = 0; i < attrs.length; i++) {
+    if (attrs[i].value.includes(pattern)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** Bounded node summaries; a pattern is a literal substring, never an executable expression. */
 export function summarizePageSource(source: string | Document, selector?: string, pattern?: string) {
   const document = typeof source === 'string' ? parseXml(source) : source;
@@ -63,22 +76,20 @@ export function summarizePageSource(source: string | Document, selector?: string
   if (!selection.every(isElement)) {
     throw new Error('selector must be an XPath selecting elements');
   }
-  const selected = selection.filter(
-    (node) =>
-      pattern === undefined ||
-      [node.tagName, ...Array.from(node.attributes).map((attr) => attr.value)].some((value) => value.includes(pattern)),
-  );
   let remaining = MAX_NODES;
   let truncated = false;
   const matches = [];
-  for (const node of selected) {
+  for (const node of selection) {
+    if (pattern !== undefined && !nodeMatchesPattern(node, pattern)) {
+      continue;
+    }
     if (remaining === 0) {
       truncated = true;
       break;
     }
     remaining--;
     const visibleSiblings = [];
-    for (const sibling of Array.from(node.parentNode?.childNodes ?? [])) {
+    for (let sibling = node.parentNode?.firstChild; sibling; sibling = sibling.nextSibling) {
       if (!isElement(sibling) || sibling === node) {
         continue;
       }
